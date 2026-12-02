@@ -1,0 +1,136 @@
+<style>
+.wa{max-width:1000px;font-size:14px}
+.wa h3{margin:20px 0 8px}
+.wa .card{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:10px 0;background:#fff}
+.wa .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.wa label{display:block;font-size:12px;color:#555;margin-bottom:3px}
+.wa select,.wa input,.wa textarea{padding:7px;border:1px solid #bbb;border-radius:6px;font:inherit}
+.wa textarea{width:100%;min-height:70px;box-sizing:border-box}
+.wa button{padding:8px 14px;border:0;border-radius:6px;background:#0a5cad;color:#fff;cursor:pointer;font:inherit}
+.wa button.sec{background:#6b7280}.wa button.rojo{background:#b42318}.wa button.mini{padding:4px 9px;font-size:12px}
+.wa table{border-collapse:collapse;width:100%}
+.wa th,.wa td{border-bottom:1px solid #e4e7ec;padding:7px;text-align:left;vertical-align:top}
+.wa th{background:#f4f7fb}
+.wa .estrellas{color:#e8a200;white-space:nowrap}
+.wa .msg{padding:9px 12px;border-radius:6px;margin:8px 0}
+.wa .ok{background:#e6f4ea;color:#14532d}.wa .err{background:#fde8e8;color:#8a1c1c}
+.wa .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef2f6}
+.wa .resp{background:#f4f7fb;border-left:3px solid #0a5cad;padding:6px 10px;margin-top:6px}
+.wa .kpis{display:flex;gap:12px;flex-wrap:wrap}
+.wa .kpi{flex:1;min-width:150px;border:1px solid #d0d5dd;border-radius:10px;padding:12px;text-align:center}
+.wa .kpi b{display:block;font-size:26px;color:#0a5cad}
+.wa .barra{background:#e4e7ec;border-radius:6px;height:16px;width:100%}
+.wa .barra i{display:block;height:16px;border-radius:6px;background:#0a5cad}
+.wa .mal{color:#b42318;font-weight:bold}
+</style>
+<div id="wa-ctx" data-uid="&G_STUDENT_ID." data-user="&APP_USER." style="display:none"></div>
+<div class="wa" id="wa">
+
+<div class="card">
+  <h3 style="margin-top:0">RFC1 · Top 10 conductores por calificación</h3>
+  <div class="row">
+    <div><label>Desde</label><input type="date" id="d1-desde" value="2026-01-01"></div>
+    <div><label>Hasta</label><input type="date" id="d1-hasta" value="2026-12-31"></div>
+    <div><label>Zona de origen</label><select id="d1-zona"><option value="">Todas</option></select></div>
+    <button id="d1-go">Consultar</button>
+  </div>
+  <div id="d1-res"></div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">RFC2 · Evolución de la reputación de un conductor</h3>
+  <div class="row">
+    <div><label>Conductor</label><select id="d2-cond" style="min-width:300px"></select></div>
+    <div><label>Año</label><input type="number" id="d2-anio" value="2026" style="width:90px"></div>
+    <button id="d2-go">Consultar</button>
+  </div>
+  <div id="d2-res"></div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">RFC3 · Perfil comparativo de conductores por universidad</h3>
+  <div class="row">
+    <div><label>Universidad</label><select id="d3-uni" style="min-width:260px"></select></div>
+    <div><label>Desde</label><input type="date" id="d3-desde" value="2026-01-01"></div>
+    <div><label>Hasta</label><input type="date" id="d3-hasta" value="2026-12-31"></div>
+    <button id="d3-go">Consultar</button>
+  </div>
+  <div id="d3-res"></div>
+</div>
+
+</div>
+<script>
+(function () {
+var API = 'https://proyecto-3-fdb.onrender.com';
+var AMP = String.fromCharCode(38);
+var UID = parseInt(document.getElementById('wa-ctx').getAttribute('data-uid'), 10);
+function q(id) { return document.getElementById(id); }
+function esc(s) { var d = document.createElement('div'); d.textContent = (s === null || s === undefined) ? '' : String(s); return d.innerHTML; }
+function estrellas(n) { n = Math.round(n || 0); return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+function fecha(s) { return s ? new Date(s).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: 'short', day: 'numeric' }) : ''; }
+function call(metodo, ruta, cuerpo) {
+  var op = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+  if (cuerpo) { op.body = JSON.stringify(cuerpo); }
+  return fetch(API + ruta, op).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok) { throw new Error(typeof j.detail === 'string' ? j.detail : 'Los datos enviados no son válidos'); }
+      return j;
+    });
+  });
+}
+function aviso(id, tipo, texto) { var e = q(id); e.innerHTML = '<div class="msg ' + tipo + '">' + esc(texto) + '</div>'; }
+function falla(id) { return function (e) { aviso(id, 'err', e.message); }; }
+function opciones(n) { var h = ''; for (var i = n; i >= 1; i--) { h += '<option value="' + i + '">' + i + ' ' + estrellas(i) + '</option>'; } return h; }
+function tabla(filas, cols) {
+  if (!filas.length) { return '<p>Sin resultados.</p>'; }
+  var h = '<table><tr>' + cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>';
+  filas.forEach(function (f) { h += '<tr>' + cols.map(function (c) { return '<td>' + c[1](f) + '</td>'; }).join('') + '</tr>'; });
+  return h + '</table>';
+}
+function sinUsuario() { return isNaN(UID); }
+
+var MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function enc(s) { return encodeURIComponent(s); }
+q('d1-go').onclick = function () {
+  q('d1-res').innerHTML = '<p>Consultando…</p>';
+  call('GET', '/consultas/rfc1?desde=' + q('d1-desde').value + AMP + 'hasta=' + q('d1-hasta').value + (q('d1-zona').value ? AMP + 'zona=' + enc(q('d1-zona').value) : '')).then(function (l) {
+    var n = 0;
+    q('d1-res').innerHTML = tabla(l, [
+      ['#', function () { n++; return n; }],
+      ['Conductor', function (r) { return esc(r.conductor); }],
+      ['Calificación promedio', function (r) { return '<span class="estrellas">' + estrellas(r.promedio) + '</span> ' + r.promedio; }],
+      ['Reseñas recibidas', function (r) { return r.total_resenas; }],
+      ['Viajes completados', function (r) { return r.viajes_completados; }]
+    ]);
+  }).catch(falla('d1-res'));
+};
+q('d2-go').onclick = function () {
+  q('d2-res').innerHTML = '<p>Consultando…</p>';
+  call('GET', '/consultas/rfc2?conductor_id=' + q('d2-cond').value + AMP + 'anio=' + q('d2-anio').value).then(function (l) {
+    q('d2-res').innerHTML = tabla(l, [
+      ['Mes', function (r) { return MESES[r.mes]; }],
+      ['Promedio', function (r) { return '<span class="estrellas">' + estrellas(r.promedio) + '</span> ' + r.promedio; }],
+      ['Reseñas', function (r) { return r.total_resenas; }],
+      ['', function (r) { return '<div class="barra"><i style="width:' + (r.promedio * 20) + '%"></i></div>'; }]
+    ]);
+  }).catch(falla('d2-res'));
+};
+q('d3-go').onclick = function () {
+  q('d3-res').innerHTML = '<p>Consultando…</p>';
+  call('GET', '/consultas/rfc3?universidad=' + enc(q('d3-uni').value) + AMP + 'desde=' + q('d3-desde').value + AMP + 'hasta=' + q('d3-hasta').value).then(function (l) {
+    q('d3-res').innerHTML = tabla(l, [
+      ['Conductor', function (r) { return esc(r.conductor); }],
+      ['Zona', function (r) { return esc(r.zona); }],
+      ['Viajes', function (r) { return r.viajes_completados; }],
+      ['Promedio', function (r) { return r.total_resenas ? r.promedio : '—'; }],
+      ['Reseñas', function (r) { return r.total_resenas; }],
+      ['% con respuesta', function (r) { return r.pct_con_respuesta + ' %'; }],
+      ['Promedio zonal', function (r) { return r.promedio_zonal === null || r.promedio_zonal === undefined ? '—' : r.promedio_zonal; }],
+      ['', function (r) { return r.bajo_promedio_zonal ? '<span class="mal">Bajo el promedio zonal</span>' : ''; }]
+    ]);
+  }).catch(falla('d3-res'));
+};
+call('GET', '/zonas').then(function (l) { l.forEach(function (z) { q('d1-zona').innerHTML += '<option value="' + esc(z) + '">' + esc(z) + '</option>'; }); }).catch(falla('d1-res'));
+call('GET', '/universidades').then(function (l) { q('d3-uni').innerHTML = l.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join(''); }).catch(falla('d3-res'));
+call('GET', '/conductores').then(function (l) { q('d2-cond').innerHTML = l.map(function (c) { return '<option value="' + c.usuario_id + '">' + esc(c.nombre) + ' (' + c.usuario_id + ')</option>'; }).join(''); }).catch(falla('d2-res'));
+
+})();
+</script>

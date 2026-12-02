@@ -1,0 +1,104 @@
+<style>
+.wa{max-width:1000px;font-size:14px}
+.wa h3{margin:20px 0 8px}
+.wa .card{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:10px 0;background:#fff}
+.wa .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.wa label{display:block;font-size:12px;color:#555;margin-bottom:3px}
+.wa select,.wa input,.wa textarea{padding:7px;border:1px solid #bbb;border-radius:6px;font:inherit}
+.wa textarea{width:100%;min-height:70px;box-sizing:border-box}
+.wa button{padding:8px 14px;border:0;border-radius:6px;background:#0a5cad;color:#fff;cursor:pointer;font:inherit}
+.wa button.sec{background:#6b7280}.wa button.rojo{background:#b42318}.wa button.mini{padding:4px 9px;font-size:12px}
+.wa table{border-collapse:collapse;width:100%}
+.wa th,.wa td{border-bottom:1px solid #e4e7ec;padding:7px;text-align:left;vertical-align:top}
+.wa th{background:#f4f7fb}
+.wa .estrellas{color:#e8a200;white-space:nowrap}
+.wa .msg{padding:9px 12px;border-radius:6px;margin:8px 0}
+.wa .ok{background:#e6f4ea;color:#14532d}.wa .err{background:#fde8e8;color:#8a1c1c}
+.wa .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef2f6}
+.wa .resp{background:#f4f7fb;border-left:3px solid #0a5cad;padding:6px 10px;margin-top:6px}
+.wa .kpis{display:flex;gap:12px;flex-wrap:wrap}
+.wa .kpi{flex:1;min-width:150px;border:1px solid #d0d5dd;border-radius:10px;padding:12px;text-align:center}
+.wa .kpi b{display:block;font-size:26px;color:#0a5cad}
+.wa .barra{background:#e4e7ec;border-radius:6px;height:16px;width:100%}
+.wa .barra i{display:block;height:16px;border-radius:6px;background:#0a5cad}
+.wa .mal{color:#b42318;font-weight:bold}
+</style>
+<div id="wa-ctx" data-uid="&G_STUDENT_ID." data-user="&APP_USER." style="display:none"></div>
+<div class="wa" id="wa">
+
+<div id="e-msg"></div>
+<div class="card">
+  <div class="row">
+    <div><label>Desde</label><input type="date" id="e-desde" value="2026-01-01"></div>
+    <div><label>Hasta</label><input type="date" id="e-hasta" value="2026-12-31"></div>
+    <button id="e-go">Actualizar tablero</button>
+  </div>
+</div>
+<h3 id="e-titulo"></h3>
+<div id="e-kpis" class="kpis"></div>
+<div id="e-evo"></div>
+
+</div>
+<script>
+(function () {
+var API = 'https://proyecto-3-fdb.onrender.com';
+var AMP = String.fromCharCode(38);
+var UID = parseInt(document.getElementById('wa-ctx').getAttribute('data-uid'), 10);
+function q(id) { return document.getElementById(id); }
+function esc(s) { var d = document.createElement('div'); d.textContent = (s === null || s === undefined) ? '' : String(s); return d.innerHTML; }
+function estrellas(n) { n = Math.round(n || 0); return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+function fecha(s) { return s ? new Date(s).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: 'short', day: 'numeric' }) : ''; }
+function call(metodo, ruta, cuerpo) {
+  var op = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+  if (cuerpo) { op.body = JSON.stringify(cuerpo); }
+  return fetch(API + ruta, op).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok) { throw new Error(typeof j.detail === 'string' ? j.detail : 'Los datos enviados no son válidos'); }
+      return j;
+    });
+  });
+}
+function aviso(id, tipo, texto) { var e = q(id); e.innerHTML = '<div class="msg ' + tipo + '">' + esc(texto) + '</div>'; }
+function falla(id) { return function (e) { aviso(id, 'err', e.message); }; }
+function opciones(n) { var h = ''; for (var i = n; i >= 1; i--) { h += '<option value="' + i + '">' + i + ' ' + estrellas(i) + '</option>'; } return h; }
+function tabla(filas, cols) {
+  if (!filas.length) { return '<p>Sin resultados.</p>'; }
+  var h = '<table><tr>' + cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>';
+  filas.forEach(function (f) { h += '<tr>' + cols.map(function (c) { return '<td>' + c[1](f) + '</td>'; }).join('') + '</tr>'; });
+  return h + '</table>';
+}
+function sinUsuario() { return isNaN(UID); }
+
+var esConductor = null;
+function kpi(t, v) { return '<div class="kpi"><b>' + v + '</b>' + esc(t) + '</div>'; }
+function cargar() {
+  var f = 'desde=' + q('e-desde').value + AMP + 'hasta=' + q('e-hasta').value;
+  q('e-evo').innerHTML = '';
+  if (esConductor) {
+    q('e-titulo').textContent = 'Tablero de reputación del conductor';
+    call('GET', '/analitica/rfa1?conductor_id=' + UID + AMP + f).then(function (d) {
+      q('e-kpis').innerHTML = kpi('Calificación promedio', d.promedio_general + ' ★') + kpi('Reseñas recibidas', d.total_resenas) + kpi('Reseñas respondidas', d.pct_respondidas + ' %') + kpi('Reseñas eliminadas', d.resenas_eliminadas);
+      q('e-evo').innerHTML = '<h3>Evolución de la calificación promedio</h3>' + tabla(d.evolucion, [
+        ['Mes', function (r) { return esc(r.mes); }],
+        ['Promedio', function (r) { return r.promedio; }],
+        ['Reseñas', function (r) { return r.total; }],
+        ['', function (r) { return '<div class="barra"><i style="width:' + (r.promedio * 20) + '%"></i></div>'; }]
+      ]);
+    }).catch(falla('e-msg'));
+  } else {
+    q('e-titulo').textContent = 'Tablero de reputación del pasajero';
+    call('GET', '/analitica/rfa2?pasajero_id=' + UID + AMP + f).then(function (d) {
+      q('e-kpis').innerHTML = kpi('Reseñas escritas', d.resenas_escritas) + kpi('Promedio que has dado', d.promedio_dado + ' ★') + kpi('Reseñas con respuesta', d.resenas_con_respuesta) + kpi('Promedio recibido de conductores', d.promedio_recibido + ' ★');
+    }).catch(falla('e-msg'));
+  }
+}
+q('e-go').onclick = cargar;
+if (sinUsuario()) { aviso('e-msg', 'err', 'Inicia sesión para ver tu tablero.'); } else {
+  call('GET', '/conductores').then(function (l) {
+    esConductor = l.some(function (c) { return c.usuario_id === UID; });
+    cargar();
+  }).catch(falla('e-msg'));
+}
+
+})();
+</script>

@@ -1,0 +1,67 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "_id",
+      "conductor",
+      "localidad_origen",
+      "fecha_fin",
+      "pasajeros",
+      "version_esquema"
+    ],
+    "properties": {
+      "_id": {
+        "bsonType": "string"
+      },
+      "conductor": {
+        "bsonType": "object",
+        "required": [
+          "usuario_id",
+          "nombre",
+          "universidad"
+        ],
+        "properties": {
+          "usuario_id": {
+            "bsonType": "number"
+          },
+          "nombre": {
+            "bsonType": "string"
+          },
+          "universidad": {
+            "bsonType": "string"
+          }
+        }
+      },
+      "localidad_origen": {
+        "bsonType": "string"
+      },
+      "fecha_fin": {
+        "bsonType": "date"
+      },
+      "pasajeros": {
+        "bsonType": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+          "bsonType": "object",
+          "required": [
+            "usuario_id",
+            "nombre"
+          ],
+          "properties": {
+            "usuario_id": {
+              "bsonType": "number"
+            },
+            "nombre": {
+              "bsonType": "string"
+            }
+          }
+        }
+      },
+      "version_esquema": {
+        "bsonType": "int",
+        "minimum": 1
+      }
+    }
+  }
+}

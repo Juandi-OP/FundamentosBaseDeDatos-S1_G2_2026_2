@@ -1,0 +1,130 @@
+<style>
+.wa{max-width:1000px;font-size:14px}
+.wa h3{margin:20px 0 8px}
+.wa .card{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:10px 0;background:#fff}
+.wa .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.wa label{display:block;font-size:12px;color:#555;margin-bottom:3px}
+.wa select,.wa input,.wa textarea{padding:7px;border:1px solid #bbb;border-radius:6px;font:inherit}
+.wa textarea{width:100%;min-height:70px;box-sizing:border-box}
+.wa button{padding:8px 14px;border:0;border-radius:6px;background:#0a5cad;color:#fff;cursor:pointer;font:inherit}
+.wa button.sec{background:#6b7280}.wa button.rojo{background:#b42318}.wa button.mini{padding:4px 9px;font-size:12px}
+.wa table{border-collapse:collapse;width:100%}
+.wa th,.wa td{border-bottom:1px solid #e4e7ec;padding:7px;text-align:left;vertical-align:top}
+.wa th{background:#f4f7fb}
+.wa .estrellas{color:#e8a200;white-space:nowrap}
+.wa .msg{padding:9px 12px;border-radius:6px;margin:8px 0}
+.wa .ok{background:#e6f4ea;color:#14532d}.wa .err{background:#fde8e8;color:#8a1c1c}
+.wa .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef2f6}
+.wa .resp{background:#f4f7fb;border-left:3px solid #0a5cad;padding:6px 10px;margin-top:6px}
+.wa .kpis{display:flex;gap:12px;flex-wrap:wrap}
+.wa .kpi{flex:1;min-width:150px;border:1px solid #d0d5dd;border-radius:10px;padding:12px;text-align:center}
+.wa .kpi b{display:block;font-size:26px;color:#0a5cad}
+.wa .barra{background:#e4e7ec;border-radius:6px;height:16px;width:100%}
+.wa .barra i{display:block;height:16px;border-radius:6px;background:#0a5cad}
+.wa .mal{color:#b42318;font-weight:bold}
+</style>
+<div id="wa-ctx" data-uid="&G_STUDENT_ID." data-user="&APP_USER." style="display:none"></div>
+<div class="wa" id="wa">
+
+<div id="c-msg"></div>
+<h3>Reseñas recibidas</h3>
+<div class="row"><div><label>Ordenar por</label><select id="c-orden"><option value="fecha">Fecha</option><option value="calificacion">Calificación</option></select></div></div>
+<div id="c-hist"></div>
+<h3>Calificar pasajeros</h3>
+<p>Viajes completados donde aún no has calificado al pasajero.</p>
+<div id="c-cal"></div>
+
+</div>
+<script>
+(function () {
+var API = 'https://proyecto-3-fdb.onrender.com';
+var AMP = String.fromCharCode(38);
+var UID = parseInt(document.getElementById('wa-ctx').getAttribute('data-uid'), 10);
+function q(id) { return document.getElementById(id); }
+function esc(s) { var d = document.createElement('div'); d.textContent = (s === null || s === undefined) ? '' : String(s); return d.innerHTML; }
+function estrellas(n) { n = Math.round(n || 0); return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+function fecha(s) { return s ? new Date(s).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: 'short', day: 'numeric' }) : ''; }
+function call(metodo, ruta, cuerpo) {
+  var op = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+  if (cuerpo) { op.body = JSON.stringify(cuerpo); }
+  return fetch(API + ruta, op).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok) { throw new Error(typeof j.detail === 'string' ? j.detail : 'Los datos enviados no son válidos'); }
+      return j;
+    });
+  });
+}
+function aviso(id, tipo, texto) { var e = q(id); e.innerHTML = '<div class="msg ' + tipo + '">' + esc(texto) + '</div>'; }
+function falla(id) { return function (e) { aviso(id, 'err', e.message); }; }
+function opciones(n) { var h = ''; for (var i = n; i >= 1; i--) { h += '<option value="' + i + '">' + i + ' ' + estrellas(i) + '</option>'; } return h; }
+function tabla(filas, cols) {
+  if (!filas.length) { return '<p>Sin resultados.</p>'; }
+  var h = '<table><tr>' + cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>';
+  filas.forEach(function (f) { h += '<tr>' + cols.map(function (c) { return '<td>' + c[1](f) + '</td>'; }).join('') + '</tr>'; });
+  return h + '</table>';
+}
+function sinUsuario() { return isNaN(UID); }
+
+var hist = [];
+function cargarHist() {
+  call('GET', '/conductores/' + UID + '/historial?orden=' + q('c-orden').value).then(function (l) {
+    hist = l;
+    q('c-hist').innerHTML = tabla(l, [
+      ['Viaje', function (r) { return esc(r.viaje_id); }],
+      ['Pasajero', function (r) { return esc(r.pasajero); }],
+      ['Calificación', function (r) { return '<span class="estrellas">' + estrellas(r.puntuacion) + '</span>'; }],
+      ['Comentario', function (r) {
+        return esc(r.comentario) + (r.respuesta ? '<div class="resp"><b>Tu respuesta</b><br>' + esc(r.respuesta.texto) + '</div>' : '') +
+          '<div id="rf-' + r.id + '" style="display:none;margin-top:6px"><textarea id="rt-' + r.id + '" maxlength="1000" placeholder="Escribe tu respuesta pública"></textarea><button class="mini" data-act="enviar" data-id="' + r.id + '">Guardar respuesta</button></div>';
+      }],
+      ['Estado', function (r) { return '<span class="tag">' + esc(r.estado) + '</span>' + (r.respondida ? '<br><small>Respondida</small>' : ''); }],
+      ['Fecha', function (r) { return fecha(r.fecha_creacion); }],
+      ['', function (r) { return r.estado === 'ELIMINADA' ? '' : '<button class="mini" data-act="responder" data-id="' + r.id + '">' + (r.respondida ? 'Editar respuesta' : 'Responder') + '</button> <button class="mini rojo" data-act="eliminar" data-id="' + r.id + '">Eliminar</button>'; }]
+    ]);
+  }).catch(falla('c-msg'));
+}
+function cargarCal() {
+  call('GET', '/conductores/' + UID + '/pasajeros-por-calificar').then(function (l) {
+    l = l.slice(0, 40);
+    q('c-cal').innerHTML = tabla(l, [
+      ['Viaje', function (r) { return esc(r.viaje_id); }],
+      ['Pasajero', function (r) { return esc(r.pasajero); }],
+      ['Zona', function (r) { return esc(r.zona); }],
+      ['Fecha', function (r) { return fecha(r.fecha_fin); }],
+      ['Calificación', function (r) { return '<select id="cs-' + r.viaje_id + '-' + r.pasajero_id + '">' + opciones(5) + '</select>'; }],
+      ['Comentario (opcional)', function (r) { return '<input id="cc-' + r.viaje_id + '-' + r.pasajero_id + '" maxlength="200" style="width:100%">'; }],
+      ['', function (r) { return '<button class="mini" data-act="calificar" data-v="' + esc(r.viaje_id) + '" data-p="' + r.pasajero_id + '">Calificar</button>'; }]
+    ]);
+  }).catch(falla('c-msg'));
+}
+q('c-orden').onchange = cargarHist;
+q('c-hist').onclick = function (e) {
+  var act = e.target.getAttribute('data-act'), id = e.target.getAttribute('data-id');
+  if (!act) { return; }
+  if (act === 'responder') {
+    var caja = q('rf-' + id), r = hist.filter(function (x) { return x.id === id; })[0];
+    caja.style.display = caja.style.display === 'none' ? 'block' : 'none';
+    if (r.respuesta) { q('rt-' + id).value = r.respuesta.texto; }
+  }
+  if (act === 'enviar') {
+    var t = q('rt-' + id).value.trim();
+    if (!t) { aviso('c-msg', 'err', 'Escribe la respuesta.'); return; }
+    call('PUT', '/resenas/' + id + '/respuesta', { conductor_id: UID, texto: t }).then(function (r) { aviso('c-msg', 'ok', r.mensaje); cargarHist(); }).catch(falla('c-msg'));
+  }
+  if (act === 'eliminar') {
+    if (!confirm('¿Eliminar esta reseña de tu perfil? Quedará registrada con fecha y hora.')) { return; }
+    call('DELETE', '/resenas/' + id + '/conductor?conductor_id=' + UID).then(function (r) { aviso('c-msg', 'ok', r.mensaje); cargarHist(); }).catch(falla('c-msg'));
+  }
+};
+q('c-cal').onclick = function (e) {
+  if (e.target.getAttribute('data-act') !== 'calificar') { return; }
+  var v = e.target.getAttribute('data-v'), p = e.target.getAttribute('data-p'), k = v + '-' + p;
+  var cuerpo = { viaje_id: v, conductor_id: UID, pasajero_id: parseInt(p, 10), puntuacion: parseInt(q('cs-' + k).value, 10) };
+  var c = q('cc-' + k).value.trim();
+  if (c) { cuerpo.comentario = c; }
+  call('POST', '/calificaciones', cuerpo).then(function (r) { aviso('c-msg', 'ok', r.mensaje); cargarCal(); }).catch(falla('c-msg'));
+};
+if (sinUsuario()) { aviso('c-msg', 'err', 'Inicia sesión como conductor para ver tu perfil.'); } else { cargarHist(); cargarCal(); }
+
+})();
+</script>

@@ -1,0 +1,195 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": [
+      "tipo",
+      "viaje",
+      "autor",
+      "destinatario",
+      "puntuacion",
+      "fecha_creacion",
+      "version_esquema"
+    ],
+    "properties": {
+      "tipo": {
+        "enum": [
+          "RESENA",
+          "CALIFICACION"
+        ]
+      },
+      "viaje": {
+        "bsonType": "object",
+        "required": [
+          "viaje_id",
+          "localidad_origen",
+          "fecha_viaje"
+        ],
+        "properties": {
+          "viaje_id": {
+            "bsonType": "string"
+          },
+          "localidad_origen": {
+            "bsonType": "string"
+          },
+          "fecha_viaje": {
+            "bsonType": "date"
+          }
+        }
+      },
+      "autor": {
+        "bsonType": "object",
+        "required": [
+          "usuario_id",
+          "nombre"
+        ],
+        "properties": {
+          "usuario_id": {
+            "bsonType": "number"
+          },
+          "nombre": {
+            "bsonType": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "destinatario": {
+        "bsonType": "object",
+        "required": [
+          "usuario_id",
+          "nombre"
+        ],
+        "properties": {
+          "usuario_id": {
+            "bsonType": "number"
+          },
+          "nombre": {
+            "bsonType": "string",
+            "minLength": 1
+          },
+          "universidad": {
+            "bsonType": "string"
+          }
+        }
+      },
+      "puntuacion": {
+        "bsonType": "int",
+        "minimum": 1,
+        "maximum": 5
+      },
+      "fecha_creacion": {
+        "bsonType": "date"
+      },
+      "fecha_edicion": {
+        "bsonType": "date"
+      },
+      "version_esquema": {
+        "bsonType": "int",
+        "minimum": 1
+      }
+    },
+    "oneOf": [
+      {
+        "properties": {
+          "tipo": {
+            "enum": [
+              "RESENA"
+            ]
+          },
+          "comentario": {
+            "bsonType": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "estado": {
+            "enum": [
+              "PUBLICADA",
+              "ELIMINADA",
+              "DESTACADA"
+            ]
+          },
+          "utilidad": {
+            "bsonType": "int",
+            "minimum": 0
+          },
+          "respuesta": {
+            "bsonType": "object",
+            "required": [
+              "texto",
+              "fecha"
+            ],
+            "properties": {
+              "texto": {
+                "bsonType": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "fecha": {
+                "bsonType": "date"
+              }
+            }
+          },
+          "eliminacion": {
+            "bsonType": "object",
+            "required": [
+              "fecha",
+              "por"
+            ],
+            "properties": {
+              "fecha": {
+                "bsonType": "date"
+              },
+              "por": {
+                "enum": [
+                  "PASAJERO",
+                  "CONDUCTOR"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "comentario",
+          "estado",
+          "utilidad"
+        ]
+      },
+      {
+        "properties": {
+          "tipo": {
+            "enum": [
+              "CALIFICACION"
+            ]
+          },
+          "comentario": {
+            "bsonType": "string",
+            "maxLength": 200
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "estado"
+              ]
+            },
+            {
+              "required": [
+                "respuesta"
+              ]
+            },
+            {
+              "required": [
+                "eliminacion"
+              ]
+            },
+            {
+              "required": [
+                "utilidad"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

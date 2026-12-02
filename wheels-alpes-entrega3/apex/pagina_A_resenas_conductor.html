@@ -1,0 +1,101 @@
+<style>
+.wa{max-width:1000px;font-size:14px}
+.wa h3{margin:20px 0 8px}
+.wa .card{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:10px 0;background:#fff}
+.wa .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.wa label{display:block;font-size:12px;color:#555;margin-bottom:3px}
+.wa select,.wa input,.wa textarea{padding:7px;border:1px solid #bbb;border-radius:6px;font:inherit}
+.wa textarea{width:100%;min-height:70px;box-sizing:border-box}
+.wa button{padding:8px 14px;border:0;border-radius:6px;background:#0a5cad;color:#fff;cursor:pointer;font:inherit}
+.wa button.sec{background:#6b7280}.wa button.rojo{background:#b42318}.wa button.mini{padding:4px 9px;font-size:12px}
+.wa table{border-collapse:collapse;width:100%}
+.wa th,.wa td{border-bottom:1px solid #e4e7ec;padding:7px;text-align:left;vertical-align:top}
+.wa th{background:#f4f7fb}
+.wa .estrellas{color:#e8a200;white-space:nowrap}
+.wa .msg{padding:9px 12px;border-radius:6px;margin:8px 0}
+.wa .ok{background:#e6f4ea;color:#14532d}.wa .err{background:#fde8e8;color:#8a1c1c}
+.wa .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef2f6}
+.wa .resp{background:#f4f7fb;border-left:3px solid #0a5cad;padding:6px 10px;margin-top:6px}
+.wa .kpis{display:flex;gap:12px;flex-wrap:wrap}
+.wa .kpi{flex:1;min-width:150px;border:1px solid #d0d5dd;border-radius:10px;padding:12px;text-align:center}
+.wa .kpi b{display:block;font-size:26px;color:#0a5cad}
+.wa .barra{background:#e4e7ec;border-radius:6px;height:16px;width:100%}
+.wa .barra i{display:block;height:16px;border-radius:6px;background:#0a5cad}
+.wa .mal{color:#b42318;font-weight:bold}
+</style>
+<div id="wa-ctx" data-uid="&G_STUDENT_ID." data-user="&APP_USER." style="display:none"></div>
+<div class="wa" id="wa">
+
+<div class="card">
+  <div class="row">
+    <div><label>Conductor</label><select id="a-cond" style="min-width:330px"></select></div>
+    <div><label>Ordenar por</label><select id="a-orden"><option value="fecha">Fecha (más recientes)</option><option value="utilidad">Utilidad</option></select></div>
+  </div>
+  <div id="a-msg"></div>
+</div>
+<div id="a-resumen"></div>
+<div id="a-lista"></div>
+<div class="row" id="a-pag"></div>
+
+</div>
+<script>
+(function () {
+var API = 'https://proyecto-3-fdb.onrender.com';
+var AMP = String.fromCharCode(38);
+var UID = parseInt(document.getElementById('wa-ctx').getAttribute('data-uid'), 10);
+function q(id) { return document.getElementById(id); }
+function esc(s) { var d = document.createElement('div'); d.textContent = (s === null || s === undefined) ? '' : String(s); return d.innerHTML; }
+function estrellas(n) { n = Math.round(n || 0); return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+function fecha(s) { return s ? new Date(s).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', year: 'numeric', month: 'short', day: 'numeric' }) : ''; }
+function call(metodo, ruta, cuerpo) {
+  var op = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+  if (cuerpo) { op.body = JSON.stringify(cuerpo); }
+  return fetch(API + ruta, op).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok) { throw new Error(typeof j.detail === 'string' ? j.detail : 'Los datos enviados no son válidos'); }
+      return j;
+    });
+  });
+}
+function aviso(id, tipo, texto) { var e = q(id); e.innerHTML = '<div class="msg ' + tipo + '">' + esc(texto) + '</div>'; }
+function falla(id) { return function (e) { aviso(id, 'err', e.message); }; }
+function opciones(n) { var h = ''; for (var i = n; i >= 1; i--) { h += '<option value="' + i + '">' + i + ' ' + estrellas(i) + '</option>'; } return h; }
+function tabla(filas, cols) {
+  if (!filas.length) { return '<p>Sin resultados.</p>'; }
+  var h = '<table><tr>' + cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr>';
+  filas.forEach(function (f) { h += '<tr>' + cols.map(function (c) { return '<td>' + c[1](f) + '</td>'; }).join('') + '</tr>'; });
+  return h + '</table>';
+}
+function sinUsuario() { return isNaN(UID); }
+
+var pagina = 1, tam = 5;
+function cargar() {
+  var id = q('a-cond').value;
+  if (!id) { return; }
+  q('a-lista').innerHTML = '<p>Cargando reseñas…</p>';
+  call('GET', '/conductores/' + id + '/resenas?orden=' + q('a-orden').value + AMP + 'pagina=' + pagina + AMP + 'tam=' + tam).then(function (d) {
+    var o = q('a-cond').options[q('a-cond').selectedIndex];
+    q('a-resumen').innerHTML = '<h3>' + esc(o.getAttribute('data-nombre')) + '</h3><p>' + esc(o.getAttribute('data-uni')) + ' · ' + d.total + ' reseñas publicadas</p>';
+    q('a-lista').innerHTML = d.resenas.length ? d.resenas.map(function (r) {
+      return '<div class="card"><div><span class="estrellas">' + estrellas(r.puntuacion) + '</span> <b>' + esc(r.autor.nombre) + '</b> · ' + fecha(r.fecha_creacion) +
+        (r.estado === 'DESTACADA' ? ' <span class="tag">Destacada</span>' : '') + ' <span class="tag">Útil: ' + (r.utilidad || 0) + '</span></div><p>' + esc(r.comentario) + '</p>' +
+        (r.respuesta ? '<div class="resp"><b>Respuesta del conductor</b> (' + fecha(r.respuesta.fecha) + ')<br>' + esc(r.respuesta.texto) + '</div>' : '') + '</div>';
+    }).join('') : '<p>Este conductor aún no tiene reseñas publicadas.</p>';
+    q('a-pag').innerHTML = '<button class="sec" id="a-prev"' + (pagina <= 1 ? ' disabled' : '') + '>Anterior</button><span>Página ' + d.pagina + ' de ' + Math.max(d.paginas, 1) + '</span><button class="sec" id="a-next"' + (pagina >= d.paginas ? ' disabled' : '') + '>Siguiente</button>';
+    q('a-prev').onclick = function () { pagina--; cargar(); };
+    q('a-next').onclick = function () { pagina++; cargar(); };
+  }).catch(falla('a-msg'));
+}
+q('a-cond').onchange = function () { pagina = 1; cargar(); };
+q('a-orden').onchange = function () { pagina = 1; cargar(); };
+q('a-msg').innerHTML = '<p>Cargando conductores…</p>';
+call('GET', '/conductores').then(function (l) {
+  q('a-msg').innerHTML = '';
+  q('a-cond').innerHTML = l.map(function (c) {
+    return '<option value="' + c.usuario_id + '" data-nombre="' + esc(c.nombre) + '" data-uni="' + esc(c.universidad) + '">' + esc(c.nombre) + ' — ' + (c.promedio === null ? 'sin reseñas' : '★ ' + c.promedio + ' (' + c.total_resenas + ')') + '</option>';
+  }).join('');
+  cargar();
+}).catch(falla('a-msg'));
+
+})();
+</script>
